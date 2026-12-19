@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Find stale objects after a rollback | rollgeist</title>
+  <meta name="description" content="Catch Active Record objects whose database writes rolled back while their in-memory state stayed changed.">
+  <link rel="icon" href="./gem.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<header>
+  <nav aria-label="Project">
+    <a class="brand" href="./"><img src="./gem.svg" width="36" height="36" alt="">rollgeist</a>
+    <a href="./reference/">Reference Guide</a><a href="https://github.com/ydah/rollgeist">GitHub <span aria-hidden="true">↗</span></a>
+  </nav>
+</header>
+<main>
+  <div class="intro">
+    <h1>Find stale objects after a rollback</h1>
+    <p>Catch Active Record objects whose database writes rolled back while their in-memory state stayed changed.</p>
+    <div class="actions">
+      <a class="primary" href="#start">Get started <span aria-hidden="true">→</span></a>
+      <a href="./reference/">Reference Guide</a>
+    </div>
+  </div>
+  <div class="start" id="start">
+    <section>
+      <h2>Quick start</h2>
+      <p>Install from RubyGems with Ruby ≥ 3.2.0.</p>
+      <pre><code>gem install rollgeist</code></pre>
+      <a href="https://github.com/ydah/rollgeist#installation">Installation on GitHub</a>
+      <a href="https://rubygems.org/gems/rollgeist">Releases on RubyGems</a>
+    </section>
+    <section class="example">
+      <h2>Example <small>Ruby</small></h2>
+      <pre tabindex="0"><code>Rollgeist.configure do |config|
+  # Defaults to :raise in test and :log elsewhere.
+  # :raise is intentionally restricted to the test environment.
+  config.mode = :log
+
+  config.warn_on_serialization = true
+  config.warn_on_global_id = true
+  config.warn_on_resave = false
+  config.warn_once = true
+  config.max_reports_per_request = 5
+  config.ignore_if = nil
+  config.enabled_environments = %w[development test]
+end</code></pre>
+      <a href="https://github.com/ydah/rollgeist#configuration">View example on main <span aria-hidden="true">↗</span></a>
+    </section>
+  </div>
+</main>
+<footer>
+  <a href="https://rubygems.org/gems/rollgeist">RubyGems</a>
+  <a href="https://github.com/ydah/rollgeist#readme">README</a>
+  <a href="https://github.com/ydah/rollgeist/issues">Issues</a>
+</footer>
+</body>
+</html>

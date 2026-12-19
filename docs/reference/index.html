@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reference Guide | rollgeist</title>
+  <meta name="description" content="Catch Active Record objects whose database writes rolled back while their in-memory state stayed changed.">
+  <link rel="icon" href="../gem.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header>
+  <nav aria-label="Project">
+    <a class="brand" href="../"><img src="../gem.svg" width="36" height="36" alt="">rollgeist</a>
+    <a href="https://github.com/ydah/rollgeist">GitHub <span aria-hidden="true">↗</span></a>
+  </nav>
+</header>
+<main class="manual">
+  <aside><details open><summary>On this page</summary>
+<a href="#configuration">Configuration</a>
+<a href="#what-is-reported">What is reported</a>
+<a href="#clearing-a-mark">Clearing a mark</a>
+<a href="#resave-reports-are-opt-in">Resave reports are opt-in</a>
+<a href="#suppression-and-filtering">Suppression and filtering</a>
+<a href="#notifications-and-reports">Notifications and reports</a>
+<a href="#supported-versions">Supported versions</a>
+<a href="#performance">Performance</a>
+</details></aside>
+  <article>
+    <h1>Reference Guide</h1>
+    <p>Examples and options from the <a href="https://github.com/ydah/rollgeist#readme">rollgeist README on main</a>. Check the <a href="https://rubygems.org/gems/rollgeist">published version</a> for release availability.</p>
+<h2 id="configuration">Configuration</h2>
+<p>Create <code>config/initializers/rollgeist.rb</code>:</p>
+<pre><code class="language-ruby">Rollgeist.configure do |config|
+  # Defaults to :raise in test and :log elsewhere.
+  # :raise is intentionally restricted to the test environment.
+  config.mode = :log
+
+  config.warn_on_serialization = true
+  config.warn_on_global_id = true
+  config.warn_on_resave = false
+  config.warn_once = true
+  config.max_reports_per_request = 5
+  config.ignore_if = nil
+  config.enabled_environments = %w[development test]
+end
+</code></pre>
+<p>Production is disabled by default because the gem depends on Active Record
+transaction internals and reports application behavior. Enable it only after
+observing the signal quality in development and test:</p>
+<pre><code class="language-ruby">config.enabled_environments = %w[development test production]
+</code></pre>
+<h2 id="what-is-reported">What is reported</h2>
+<table>
+<thead>
+<tr>
+<th>Operation</th>
+<th style="text-align:right">Detected after rollback?</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Successful create/save</td>
+<td style="text-align:right">Yes</td>
+<td>Includes exception-driven rollbacks</td>
+</tr>
+<tr>
+<td>Successful update/save</td>
+<td style="text-align:right">Yes</td>
+<td>In-memory changed values are reported</td>
+</tr>
+<tr>
+<td>Destroy</td>
+<td style="text-align:right">Yes</td>
+<td>Rails restores destroyed/frozen state first</td>
+</tr>
+<tr>
+<td><code>requires_new</code> savepoint</td>
+<td style="text-align:right">Yes</td>
+<td>Mark survives the outer commit</td>
+</tr>
+<tr>
+<td>Joined nested <code>ActiveRecord::Rollback</code></td>
+<td style="text-align:right">No</td>
+<td>No database rollback occurs</td>
+</tr>
+<tr>
+<td><code>update_columns</code> / <code>update_column</code></td>
+<td style="text-align:right">No</td>
+<td>No transaction record is registered</td>
+</tr>
+<tr>
+<td><code>touch</code></td>
+<td style="text-align:right">No</td>
+<td>Deliberately outside the 0.1 scope</td>
+</tr>
+<tr>
+<td><code>update_all</code>, <code>delete_all</code>, raw SQL</td>
+<td style="text-align:right">No</td>
+<td>No model transaction record is registered</td>
+</tr>
+<tr>
+<td>Ordinary attribute reads</td>
+<td style="text-align:right">No</td>
+<td>Only externalization watchpoints are monitored</td>
+</tr>
+</tbody>
+</table>
+<p>This is a detector for specific unsafe paths, not a proof that an application
+is free of rollback-related stale state.</p>
+<h2 id="clearing-a-mark">Clearing a mark</h2>
+<p>A mark is cleared when the object is known to agree with the database again:</p>
+<pre><code class="language-ruby">user.reload # clears after a successful reload
+user.save!  # clears after a successful save
+user.destroy! # clears after a successful destroy
+</code></pre>
+<p>A later rollback attaches a fresh mark. A successful <code>committed!</code> is also a
+cleanup point.</p>
+<h2 id="resave-reports-are-opt-in">Resave reports are opt-in</h2>
+<p><code>warn_on_resave</code> defaults to <code>false</code>. Rails calls <code>rolledback!</code> for deadlocks,
+serialization failures, and other exception-driven rollbacks, so a legitimate
+retry often looks like this:</p>
+<pre><code class="language-ruby">begin
+  User.transaction { user.save! }
+rescue ActiveRecord::SerializationFailure
+  retry
+end
+</code></pre>
+<p>The successful retry makes the database agree with the object. Reporting it by
+default would be noisy and would flag a normal recovery pattern. Set
+<code>warn_on_resave = true</code> only when that stricter signal is useful.</p>
+<h2 id="suppression-and-filtering">Suppression and filtering</h2>
+<p>Suppress a known-safe block:</p>
+<pre><code class="language-ruby">Rollgeist.suppress do
+  audit_payload = user.as_json
+end
+</code></pre>
+<p>Or filter using the structured report:</p>
+<pre><code class="language-ruby">config.ignore_if = lambda do |report|
+  report.model_name == &quot;AuditSnapshot&quot; ||
+    report.changed_attributes.all? { |name| name == &quot;updated_at&quot; }
+end
+</code></pre>
+<p>Reports are limited per Rails executor. At the default limit, a request that
+would emit 100 reports logs five reports followed by:</p>
+<pre><code class="language-text">Rollgeist: +95 more suppressed
+</code></pre>
+<p>Outside an executor, a process-wide one-minute fallback window prevents
+unbounded reporting.</p>
+<h2 id="notifications-and-reports">Notifications and reports</h2>
+<p>Every emitted report publishes <code>ghost_access.rollgeist</code> through
+<code>ActiveSupport::Notifications</code>:</p>
+<pre><code class="language-ruby">ActiveSupport::Notifications.subscribe(&quot;ghost_access.rollgeist&quot;) do |event|
+  report = event.payload.fetch(:report)
+  ErrorTracker.notify(report.to_h)
+end
+</code></pre>
+<p>Reports contain the model name, id, rollback action, changed attribute names
+and in-memory values, rollback location, and access location. Subscriber,
+filter, and logger failures are reduced to warnings and do not change the
+serialization result. Only configured test <code>:raise</code> mode intentionally stops
+the watched operation.</p>
+<h2 id="supported-versions">Supported versions</h2>
+<table>
+<thead>
+<tr>
+<th>Active Record</th>
+<th style="text-align:right">Ruby 3.2</th>
+<th style="text-align:right">Ruby 3.3</th>
+<th style="text-align:right">Ruby 3.4</th>
+<th style="text-align:right">Ruby 4.0</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>7.1</td>
+<td style="text-align:right">CI</td>
+<td style="text-align:right">CI</td>
+<td style="text-align:right">—</td>
+<td style="text-align:right">—</td>
+</tr>
+<tr>
+<td>7.2</td>
+<td style="text-align:right">CI</td>
+<td style="text-align:right">CI</td>
+<td style="text-align:right">CI</td>
+<td style="text-align:right">—</td>
+</tr>
+<tr>
+<td>8.0</td>
+<td style="text-align:right">CI</td>
+<td style="text-align:right">CI</td>
+<td style="text-align:right">CI</td>
+<td style="text-align:right">CI</td>
+</tr>
+</tbody>
+</table>
+<p>Rails main runs in CI as an allowed-failure early-warning job because
+<code>rolledback!</code>, <code>committed!</code>, and transaction-record registration are internal
+APIs. See <a href="https://github.com/ydah/rollgeist/blob/main/docs/rails_internals.md">the internal API probe</a> for the fixed
+behavioral assumptions.</p>
+<h2 id="performance">Performance</h2>
+<p>Records that have never been marked use Active Record's original serialization
+method directly. Rollgeist installs serialization and GlobalID
+watchpoints only on a record after its write is rolled back, then removes them
+when the record is normalized.</p>
+<p>A local sample on Ruby 3.4.9, Active Record 8.0.5, and a 14-column model
+measured 140,978 baseline <code>as_json</code> calls/s and 140,412 guarded calls/s:
+0.40% overhead, within benchmark error and the +2% target. The benchmark uses
+two unmarked instances of the same class and asserts that both resolve
+<code>serializable_hash</code> to Active Record's original method owner.</p>
+<p>Reproduce the benchmark with:</p>
+<pre><code class="language-sh">BUNDLE_GEMFILE=gemfiles/rails_8_0.gemfile \
+  bundle exec ruby -Ilib benchmark/serialization.rb
+</code></pre>
+  </article>
+</main>
+<footer>
+  <a href="https://rubygems.org/gems/rollgeist">RubyGems</a>
+  <a href="https://github.com/ydah/rollgeist#readme">README</a>
+  <a href="https://github.com/ydah/rollgeist/issues">Issues</a>
+</footer>
+</body>
+</html>
