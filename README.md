@@ -1,4 +1,26 @@
-# Rollgeist [![Gem Version](https://badge.fury.io/rb/rollgeist.svg)](https://badge.fury.io/rb/rollgeist) [![Test](https://github.com/ydah/rollgeist/actions/workflows/main.yml/badge.svg)](https://github.com/ydah/rollgeist/actions/workflows/main.yml)
+<div align="center">
+
+# Rollgeist
+
+<p align="center">
+  <a href="https://rubygems.org/gems/rollgeist"><img src="https://img.shields.io/gem/v/rollgeist?style=flat-square&amp;label=gem&amp;color=319e8c&amp;logo=rubygems&amp;logoColor=white" alt="RubyGems version"></a>
+  <a href="https://rubygems.org/gems/rollgeist"><img src="https://img.shields.io/gem/dt/rollgeist?style=flat-square&amp;label=downloads&amp;color=4d69af" alt="Total RubyGems downloads"></a>
+  <a href="rollgeist.gemspec"><img src="https://img.shields.io/badge/Ruby-3.2%2B-cc342d?style=flat-square&amp;logo=ruby&amp;logoColor=white" alt="Ruby &gt;= 3.2.0"></a>
+  <a href="https://github.com/ydah/rollgeist/actions/workflows/main.yml"><img src="https://img.shields.io/github/actions/workflow/status/ydah/rollgeist/main.yml?style=flat-square&amp;branch=main&amp;label=CI" alt="CI status"></a>
+  <a href="LICENSE.txt"><img src="https://img.shields.io/badge/license-MIT-356aa0?style=flat-square" alt="MIT license"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/ydah/rollgeist/actions/workflows/codeql.yml"><img src="https://img.shields.io/github/actions/workflow/status/ydah/rollgeist/codeql.yml?style=flat-square&amp;branch=main&amp;label=CodeQL" alt="CodeQL status"></a>
+  <a href="https://github.com/ydah/rollgeist/actions/workflows/zizmor.yml"><img src="https://img.shields.io/github/actions/workflow/status/ydah/rollgeist/zizmor.yml?style=flat-square&amp;branch=main&amp;label=zizmor" alt="zizmor status"></a>
+  <a href="https://github.com/ydah/rollgeist/issues"><img src="https://img.shields.io/github/issues/ydah/rollgeist?style=flat-square&amp;label=issues" alt="Open issues"></a>
+</p>
+
+<p align="center">
+  <a href="#installation">Installation</a> · <a href="#configuration">Configuration</a> · <a href="#development">Development</a> · <a href="#license">License</a>
+</p>
+
+</div>
 
 Rollgeist detects Active Record objects whose database writes were
 rolled back while their in-memory attributes remained changed.
